@@ -91,6 +91,34 @@ class TinyRNN:
             last = token_id
         return h, last
 
+    def extend_context(
+        self,
+        hidden: np.ndarray,
+        last_token: int,
+        material_ids: list[int],
+    ) -> tuple[np.ndarray, int]:
+        """把检索资料续写到当前上下文之后，仅更新模型上下文。
+
+        语义与 :meth:`prefill` 的约定严格一致：先把本段最后一个词元
+        （等待点的生成词元）作为起始步再喂入，随后依次喂入资料词元。
+        全程确定性前向，不消费 RNG、不产生生成词元，因此独跑与混合
+        组批只要隐状态与输入序列相同，结果就逐位一致。
+
+        参数:
+            hidden: 等待点的隐状态 (HIDDEN_DIM,)。
+            last_token: 本段最后一个（已生成）词元 id。
+            material_ids: 资料编码出的词元 id 序列（非空）。
+        返回:
+            (新隐状态, 下一轮输入词元 = 资料最后一个词元)。
+        """
+        h = hidden
+        h = self._step_single(last_token, h)
+        last = last_token
+        for token_id in material_ids:
+            h = self._step_single(token_id, h)
+            last = token_id
+        return h, last
+
     def _step_single(self, token_id: int, h: np.ndarray) -> np.ndarray:
         x = self.embed[token_id]
         return np.tanh(x @ self.w_xh + h @ self.w_hh + self.b_h)
