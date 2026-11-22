@@ -1,0 +1,18 @@
+services:
+  inference:
+    build: .
+    image: numpy-batch-inference:latest
+    container_name: numpy-batch-inference
+    ports:
+      - "8000:8000"
+    environment:
+      # 固定批容量
+      BATCH_CAPACITY: "4"
+      # 每轮节拍秒数，默认 0；调大便于在 /docs 观察组批与取消
+      ROUND_INTERVAL: "0.05"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
